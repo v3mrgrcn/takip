@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Akıllı paket, abonelik ve ders takip sistemi">
+    <title>Taaakip Uygulaması</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="styles.css?v=4.0">
+
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#6c5ce7">
+    <link rel="apple-touch-icon" href="app-icon.png">
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+</head>
+
+<body>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+    <div class="container">
+        <div class="header">
+            <div class="header-content">
+                <h1>Taaakip</h1>
+                <p>Akıllı Paket ve Ders Yönetimi</p>
+            </div>
+            <div class="header-actions">
+                <button class="btn-icon" onclick="app.showCurrentCode()" aria-label="Erişim Kodu"
+                    title="Erişim Kodu">
+                    🔑
+                </button>
+                <button class="btn-icon" onclick="app.toggleDarkMode()" aria-label="Tema değiştir"
+                    title="Tema değiştir">
+                    <span class="theme-icon">🌙</span>
+                </button>
+                <button class="btn-icon" onclick="app.openStatsModal()" aria-label="İstatistikler"
+                    title="İstatistikler">
+                    📊
+                </button>
+                <button class="btn-icon" onclick="app.openImportExport()" aria-label="İçe/Dışa Aktar"
+                    title="İçe/Dışa Aktar">
+                    💾
+                </button>
+            </div>
+        </div>
+
+        <div class="tabs" role="tablist">
+            <button class="tab active" role="tab" aria-selected="true" aria-controls="active-page"
+                onclick="app.switchTab('active')">
+                Aktif Paketler
+            </button>
+            <button class="tab" role="tab" aria-selected="false" aria-controls="completed-page"
+                onclick="app.switchTab('completed')">
+                Geçmiş Paketler
+            </button>
+            <button class="tab" role="tab" aria-selected="false" aria-controls="new-page"
+                onclick="app.switchTab('new')">
+                ➕ Yeni Ekle
+            </button>
+        </div>
+
+        <div id="active-page" class="page active" role="tabpanel">
+            <div class="content">
+                <div class="search-filter">
+                    <input type="text" id="search-active" placeholder="🔍 Paket ara..."
+                        onkeyup="app.filterSubscriptions('active')">
+                </div>
+                <div id="active-subscriptions"></div>
+            </div>
+        </div>
+
+        <div id="completed-page" class="page" role="tabpanel">
+            <div class="content">
+                <div class="search-filter">
+                    <input type="text" id="search-completed" placeholder="🔍 Paket ara..."
+                        onkeyup="app.filterSubscriptions('completed')">
+                </div>
+                <div id="completed-subscriptions"></div>
+            </div>
+        </div>
+
+        <div id="new-page" class="page" role="tabpanel">
+            <div class="content">
+                <form id="subscription-form">
+                    <div class="form-group">
+                        <label for="category">Kategori / Başlık</label>
+                        <input type="text" id="category" placeholder="Örn: PT, Pilates, İngilizce" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="price">Paket Ücreti (TL)</label>
+                        <input type="number" id="price" placeholder="0.00" min="0" step="0.01" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="start-date">Başlangıç Tarihi</label>
+                        <input type="date" id="start-date" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="validity-days">Geçerlilik (Gün)</label>
+                        <input type="number" id="validity-days" placeholder="Örn: 30" min="1" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="package-type-select">Paket Türü</label>
+                        <select id="package-type-select" onchange="app.togglePackageType()">
+                            <option value="count">Ders Adeti Bazlı</option>
+                            <option value="duration">Süre Bazlı (Sınırsız)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" id="count-package">
+                        <label for="lesson-count">Ders Sayısı</label>
+                        <input type="number" id="lesson-count" placeholder="Örn: 12" min="1">
+                    </div>
+
+                    <div class="form-group checkbox-wrapper">
+                        <label>
+                            <input type="checkbox" id="first-day-lesson">
+                            Başlangıç gününe ilk dersi işle
+                        </label>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" style="width: 100%">Paketi Başlat</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detail Modal -->
+    <div id="detail-modal" class="modal" role="dialog" aria-labelledby="modal-title" aria-modal="true">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modal-title">Detaylar</h2>
+                <button class="close-modal" onclick="app.closeModal('detail-modal')" aria-label="Kapat">×</button>
+            </div>
+
+            <div id="modal-summary"></div>
+
+            <div class="financial-badges" id="modal-financials"></div>
+
+            <div class="calendar-wrapper">
+                <div class="calendar-header">
+                    <button class="calendar-nav-btn" onclick="app.changeCalendarMonth(-1)"
+                        aria-label="Önceki ay">❮</button>
+                    <span id="calendar-month-year" style="font-weight:bold;"></span>
+                    <button class="calendar-nav-btn" onclick="app.changeCalendarMonth(1)"
+                        aria-label="Sonraki ay">❯</button>
+                </div>
+                <div class="calendar-grid" id="calendar-grid"></div>
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn btn-primary" onclick="app.openAddLesson()">+ Ders Ekle</button>
+                <button id="btn-renew" class="btn btn-outline" style="display:none;"
+                    onclick="app.renewCurrentSubscription()">🔄 Paketi Yenile</button>
+                <button class="btn btn-danger" onclick="app.deleteCurrentSubscription()">Sil</button>
+            </div>
+
+            <h3 class="lessons-heading">Ders Geçmişi</h3>
+            <div id="modal-lessons-list"></div>
+        </div>
+    </div>
+
+    <!-- Lesson Action Modal -->
+    <div id="action-modal" class="modal" role="dialog" aria-labelledby="action-title" aria-modal="true">
+        <div class="modal-content" style="max-width: 400px;">
+            <div class="modal-header">
+                <h3 id="action-title">Ders Ekle</h3>
+                <button class="close-modal" onclick="app.closeModal('action-modal')" aria-label="Kapat">×</button>
+            </div>
+            <div class="form-group">
+                <label for="action-date">Tarih</label>
+                <input type="date" id="action-date">
+            </div>
+            <div class="time-inputs">
+                <input type="time" id="action-start" value="09:00" aria-label="Başlangıç saati">
+                <input type="time" id="action-end" value="10:00" aria-label="Bitiş saati">
+            </div>
+            <div class="form-group" id="status-group" style="display:none; margin-top:15px;">
+                <label for="action-status">Durum</label>
+                <select id="action-status">
+                    <option value="completed">Tamamlandı</option>
+                    <option value="burned">Yakıldı (İptal/Gelmeme)</option>
+                    <option value="cancelled">İade/Hoca İptali</option>
+                </select>
+            </div>
+            <div class="form-group" style="margin-top:10px;">
+                <label for="action-note">Eğitmen / Not</label>
+                <input type="text" id="action-note">
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-success" onclick="app.saveLessonAction()" style="flex:1;">Kaydet</button>
+                <button class="btn btn-danger" id="delete-lesson-btn" onclick="app.deleteLesson()"
+                    style="display:none;">Sil</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats Modal -->
+    <div id="stats-modal" class="modal" role="dialog" aria-labelledby="stats-title" aria-modal="true">
+        <div class="modal-content" style="max-width: 800px;">
+            <div class="modal-header">
+                <h2 id="stats-title">📊 İstatistikler</h2>
+                <button class="close-modal" onclick="app.closeModal('stats-modal')" aria-label="Kapat">×</button>
+            </div>
+            <div id="stats-content"></div>
+        </div>
+    </div>
+
+    <!-- Import/Export Modal -->
+    <div id="import-export-modal" class="modal" role="dialog" aria-labelledby="ie-title" aria-modal="true">
+        <div class="modal-content" style="max-width: 500px;">
+            <div class="modal-header">
+                <h2 id="ie-title">💾 Veri Yönetimi</h2>
+                <button class="close-modal" onclick="app.closeModal('import-export-modal')"
+                    aria-label="Kapat">×</button>
+            </div>
+
+            <div class="ie-section">
+                <h3>Dışa Aktar</h3>
+                <p>Tüm verilerinizi JSON formatında indirin</p>
+                <button class="btn btn-primary" onclick="app.exportData()" style="width:100%">📥 Verileri İndir</button>
+            </div>
+
+            <div class="ie-section">
+                <h3>İçe Aktar</h3>
+                <p>Daha önce dışa aktardığınız verileri yükleyin</p>
+                <input type="file" id="import-file" accept=".json" style="display:none"
+                    onchange="app.importData(event)">
+                <button class="btn btn-outline" onclick="document.getElementById('import-file').click()"
+                    style="width:100%">📤 Dosya Seç</button>
+            </div>
+
+            <div class="ie-section">
+                <h3>⚠️ Tehlikeli Bölge</h3>
+                <button class="btn btn-danger" onclick="app.clearAllData()" style="width:100%">🗑️ Tüm Verileri
+                    Sil</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js?v=4.0"></script>
+
+    <!-- Service Worker Registration -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(reg => console.log('Service Worker registered:', reg))
+                    .catch(err => console.log('Service Worker registration failed:', err));
+            });
+        }
+    </script>
+</body>
+
+</html>
