@@ -179,7 +179,7 @@
             </div>
             <div class="form-group">
                 <label for="action-date">Tarih</label>
-                <input type="date" id="action-date">
+                <input type="date" id="action-date" onchange="app._autoSetStatus(this.value, document.getElementById('action-status'))">
             </div>
             <div class="time-inputs">
                 <input type="time" id="action-start" value="09:00" aria-label="Başlangıç saati">

@@ -746,11 +746,19 @@ const app = {
         const statusGroup = document.getElementById('status-group');
         if (statusGroup) statusGroup.style.display = 'block';
 
+        // Smart default: future = scheduled, today/past = completed
         const statusSelect = document.getElementById('action-status');
-        if (statusSelect) statusSelect.value = 'completed';
+        if (statusSelect) {
+            this._autoSetStatus(dateInput?.value, statusSelect);
+        }
 
         const noteInput = document.getElementById('action-note');
         if (noteInput) noteInput.value = '';
+
+        const startInput = document.getElementById('action-start');
+        if (startInput) startInput.value = '09:00';
+        const endInput = document.getElementById('action-end');
+        if (endInput) endInput.value = '10:00';
 
         const deleteBtn = document.getElementById('delete-lesson-btn');
         if (deleteBtn) deleteBtn.style.display = 'none';
@@ -759,6 +767,12 @@ const app = {
 
         const modal = document.getElementById('action-modal');
         if (modal) modal.classList.add('active');
+    },
+
+    _autoSetStatus(dateStr, selectEl) {
+        if (!dateStr || !selectEl) return;
+        const today = getLocalDateStr();
+        selectEl.value = (dateStr > today) ? 'scheduled' : 'completed';
     },
 
     editLesson(lessonIdOrDate) {
